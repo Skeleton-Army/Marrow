@@ -44,7 +44,7 @@ public abstract class SettingsOpMode extends OpMode {
 
     @Override
     public void stop() {
-        //        Settings.save();
+        Settings.save();
     }
 
     protected <T> void add(String key, String displayName, Prompt<T> prompt) {
@@ -62,7 +62,7 @@ public abstract class SettingsOpMode extends OpMode {
 
         for (int i = 0; i < options.size(); i++) {
             Setting<?> s = options.get(i);
-            Object value = null;
+            Object value = Settings.get(s.getKey(), null);
             telemetry.addLine(s.getName() + ": " + formatValue(value) + (i == cursor ? " <" : ""));
         }
 
@@ -81,7 +81,7 @@ public abstract class SettingsOpMode extends OpMode {
 
                 prompter.prompt("_", s.getPrompt()).onComplete(() -> {
                     Object v = prompter.get("_");
-                    //                            Settings.set(s.getKey(), v);
+                    Settings.set(s.getKey(), v);
                     state = State.MENU;
                 });
             } else { // Factory reset
@@ -91,7 +91,7 @@ public abstract class SettingsOpMode extends OpMode {
                 prompter.prompt("confirm", new BooleanPrompt("ARE YOU SURE?", false))
                         .onComplete(() -> {
                             if (prompter.<Boolean>get("confirm")) {
-                                //                                Settings.clear();
+                                Settings.clear();
                             }
                             state = State.MENU;
                         });
