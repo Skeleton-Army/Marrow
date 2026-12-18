@@ -40,9 +40,10 @@ public class OptionPrompt<T> extends Prompt<T> {
             addLine(" - " + options[i] + cursor);
         }
 
-        if (justPressed(Button.DPAD_UP)) {
+        double speedup = Math.max(2, options.length / 20);
+        if (pressAndHold(Button.DPAD_UP, 500, 500, speedup)) {
             cursorIndex = (cursorIndex - 1 + options.length) % options.length;
-        } else if (justPressed(Button.DPAD_DOWN)) {
+        } else if (pressAndHold(Button.DPAD_DOWN, 500, 500, speedup)) {
             cursorIndex = (cursorIndex + 1) % options.length;
         }
 

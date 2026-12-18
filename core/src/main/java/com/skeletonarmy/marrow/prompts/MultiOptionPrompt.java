@@ -88,9 +88,10 @@ public class MultiOptionPrompt<T> extends Prompt<List<T>> {
             addLine("! " + errorMessage + " !");
         }
 
-        if (justPressed(Button.DPAD_UP)) {
+        double speedup = Math.max(2, options.length / 20);
+        if (pressAndHold(Button.DPAD_UP, 500, 500, speedup)) {
             cursorIndex = (cursorIndex - 1 + (options.length + 1)) % (options.length + 1);
-        } else if (justPressed(Button.DPAD_DOWN)) {
+        } else if (pressAndHold(Button.DPAD_DOWN, 500, 500, speedup)) {
             cursorIndex = (cursorIndex + 1) % (options.length + 1);
         }
 
