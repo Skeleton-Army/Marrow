@@ -1,6 +1,6 @@
 package com.skeletonarmy.marrow.settings;
 
-import com.skeletonarmy.marrow.internal.FileHandler;
+import com.skeletonarmy.marrow.internal.JsonHandler;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -29,7 +29,7 @@ public final class Settings {
      */
     public static void save() {
         ensureLoaded();
-        FileHandler.saveToFile(DATA, FILE_PATH);
+        JsonHandler.saveToFile(DATA, FILE_PATH);
     }
 
     /**
@@ -95,7 +95,7 @@ public final class Settings {
 
     private static void ensureLoaded() {
         if (!loaded) {
-            FileHandler.loadFromFile(DATA, FILE_PATH);
+            JsonHandler.loadFromFile(DATA, FILE_PATH);
             loaded = true;
         }
     }

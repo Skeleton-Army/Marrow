@@ -23,7 +23,7 @@ import java.util.Objects;
  *
  * <p><b>Warning:</b> Subject to change without notice.
  */
-public class FileHandler {
+public class JsonHandler {
     private static final ObjectMapper MAPPER = createMapper();
 
     private static ObjectMapper createMapper() {
