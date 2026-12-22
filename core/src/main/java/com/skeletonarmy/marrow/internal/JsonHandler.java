@@ -1,18 +1,22 @@
 package com.skeletonarmy.marrow.internal;
 
-import android.os.Environment;
+import androidx.annotation.NonNull;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import com.fasterxml.jackson.databind.jsontype.PolymorphicTypeValidator;
+import com.fasterxml.jackson.databind.node.JsonNodeType;
 import com.qualcomm.robotcore.util.RobotLog;
 import java.io.File;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.apache.commons.io.FileUtils;
+import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 
 /**
  * Handles JSON files I/O.
@@ -24,10 +28,24 @@ import java.util.Objects;
  * <p><b>Warning:</b> Subject to change without notice.
  */
 public class JsonHandler {
-    private static final ObjectMapper MAPPER = createMapper();
+    public static final File MARROW_FOLDER = new File(AppUtil.FIRST_FOLDER + "/marrow");
+    private final ObjectMapper mapper;
+    private final File file;
+    private boolean fileError = false;
 
-    private static ObjectMapper createMapper() {
-        ObjectMapper mapper = new ObjectMapper();
+    public JsonHandler(String fileName) {
+        this.mapper = new ObjectMapper();
+        file = new File(MARROW_FOLDER, fileName);
+
+        if (!Objects.requireNonNull(file.getParentFile()).exists()
+                && !file.getParentFile().mkdirs()) {
+            RobotLog.addGlobalWarningMessage(
+                    "[Marrow] Error: Unable to create directory %s\n"
+                            + "[Marrow] Error: please try to create the directory manually",
+                    file.getParent());
+
+            fileError = true;
+        }
 
         // Pretty print for human-readable JSON
         mapper.enable(SerializationFeature.INDENT_OUTPUT);
@@ -41,81 +59,69 @@ public class JsonHandler {
                 .build();
 
         mapper.activateDefaultTyping(ptv, ObjectMapper.DefaultTyping.NON_FINAL);
-
-        return mapper;
     }
 
     /**
-     * Saves a map of Objects to JSON.
-     * Jackson will automatically include type info for complex objects.
+     * Save data to the Json file
      *
-     * @param map The map containing key-object pairs.
-     * @param filePath      The file path. Can be absolute or relative to external storage directory.
+     * @param data the data to save
+     * @return if save was successful
      */
-    public static void saveToFile(Map<String, Object> map, String filePath) {
-        File file = handleFilePath(filePath);
+    public boolean save(Map<String, Object> data) {
+        if (fileError) {
+            return false;
+        }
 
-        if (!Objects.requireNonNull(file.getParentFile()).exists()
-                && !file.getParentFile().mkdirs()) {
+        try {
+            mapper.writeValue(file, data);
+            return true;
+        } catch (Exception e) {
             RobotLog.addGlobalWarningMessage(
-                    "Error: Could not create directory: " + file.getParentFile().getAbsolutePath());
-            return;
-        }
+                    "[Marrow] Error: Unable to save file %s | Exception: %s", file.getAbsolutePath(), e.getMessage());
 
-        try {
-            // Write the map directly. Jackson handles the types.
-            MAPPER.writeValue(file, map);
-        } catch (IOException e) {
-            RobotLog.addGlobalWarningMessage("Error saving file: " + file.getAbsolutePath() + "\n" + e.getMessage());
+            return false;
         }
     }
 
-    /**
-     * Loads a JSON file into the provided map.
-     *
-     * @param filePath      The file path. Can be absolute or relative to external storage directory.
-     */
-    public static void loadFromFile(Map<String, Object> map, String filePath) {
-        File file = handleFilePath(filePath);
-
-        if (!file.exists()) return;
+    @NonNull
+    public Map<String, Object> load() {
+        if (fileError) {
+            return new HashMap<>();
+        }
 
         try {
-            // We use TypeReference to tell Jackson we are expecting a Map with String keys and Object values
-            Map<String, Object> loadedMap = MAPPER.readValue(file, new TypeReference<HashMap<String, Object>>() {});
-
-            if (loadedMap != null) {
-                map.putAll(loadedMap);
+            Map<String, Object> raw = mapper.readValue(file, new TypeReference<Map<String, Object>>() {});
+            if (raw == null) {
+                return new HashMap<>();
             }
+
+            return raw;
         } catch (IOException e) {
-            RobotLog.addGlobalWarningMessage("Error loading file: " + file.getAbsolutePath() + "\n" + e.getMessage());
+            RobotLog.addGlobalWarningMessage(
+                    "[Marrow] Error: Unable to load file %s | Exception: %s", file.getAbsolutePath(), e.getMessage());
+
+            return new HashMap<>();
         }
     }
 
-    /**
-     * Deletes the specified JSON file if it exists.
-     *
-     * @param filePath      The file path. Can be absolute or relative to external storage directory.
-     * @return true if the file was deleted, false otherwise
-     */
-    public static boolean deleteFile(String filePath) {
-        File file = handleFilePath(filePath);
-
-        if (file.exists()) {
-            return file.delete();
-        }
-
-        return false;
+    public boolean deleteFile() {
+        return FileUtils.deleteQuietly(file);
     }
 
-    private static File handleFilePath(String filePath) {
-        if (filePath.startsWith(Environment.getExternalStorageDirectory().getPath())) {
-            return new File(filePath);
+    public JsonNodeType getNodeType(String key) {
+        if (fileError) {
+            return JsonNodeType.MISSING;
         }
 
-        if (!filePath.startsWith("/")) {
-            filePath = "/" + filePath;
+        try {
+            JsonNode node = mapper.readTree(file).get(key.toLowerCase());
+            if (node == null) {
+                return JsonNodeType.MISSING;
+            }
+
+            return node.getNodeType();
+        } catch (IOException e) {
+            return JsonNodeType.MISSING;
         }
-        return new File(Environment.getExternalStorageDirectory().getPath() + filePath);
     }
 }

@@ -5,12 +5,10 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class Settings {
-    private static final Map<String, Object> DATA = new HashMap<>(); // Saved to file
-    private static final Map<String, Object> SESSION_DATA = new HashMap<>(); // Not saved
-
-    private static final String FILE_PATH = "FIRST/marrow/settings.json";
-
+    private static final Map<String, Object> savedData = new HashMap<>(); // Saved to file
+    private static final Map<String, Object> sessionData = new HashMap<>(); // Not saved
     private static boolean loaded = false;
+    private static final JsonHandler jsonUtils = new JsonHandler("settings.json");
 
     private Settings() {}
 
@@ -19,8 +17,8 @@ public final class Settings {
      */
     public static void clear() {
         ensureLoaded();
-        DATA.clear();
-        SESSION_DATA.clear();
+        savedData.clear();
+        sessionData.clear();
         save();
     }
 
@@ -29,7 +27,7 @@ public final class Settings {
      */
     public static void save() {
         ensureLoaded();
-        JsonHandler.saveToFile(DATA, FILE_PATH);
+        jsonUtils.save(savedData);
     }
 
     /**
@@ -52,32 +50,98 @@ public final class Settings {
      */
     public static void set(String key, Object value, boolean save) {
         ensureLoaded();
-        String normalized = key.toLowerCase();
+        key = key.toLowerCase();
         Object valueToStore = (value instanceof Enum<?>) ? ((Enum<?>) value).name() : value;
 
         if (save) {
-            DATA.put(normalized, valueToStore);
+            savedData.put(key, valueToStore);
             save();
         } else {
-            SESSION_DATA.put(normalized, valueToStore);
+            sessionData.put(key, valueToStore);
         }
     }
 
     /**
-     * Retrieves a typed setting.
+     * Retrieves a typed setting, inferring the type from {@code defaultValue}.
+     *
+     * <p>Returns {@code null} if {@code defaultValue} is {@code null}.
      *
      * @param key          the case-insensitive key
-     * @param defaultValue value to return if missing or if casting fails
+     * @param defaultValue value to return if missing, incompatible, or {@code null}
      * @param <T>          generic type
-     * @return the value cast to T, or defaultValue
+     * @return the value cast to {@code T}, or {@code defaultValue}
+     * @deprecated Use {@link #get(String, Class, Object)} instead, inferring the type from
+     *             {@code defaultValue} is not type-safe, you can get the old type-unsafe behavior using {@link #getRaw(String, Object)}
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Deprecated(since = "1.2.6", forRemoval = false)
+    @SuppressWarnings({"unchecked"})
     public static <T> T get(String key, T defaultValue) {
+        if (defaultValue == null) {
+            return null;
+        }
+
+        Class<T> type = (defaultValue instanceof Enum<?>)
+                ? (Class<T>) ((Enum<?>) defaultValue).getDeclaringClass()
+                : (Class<T>) defaultValue.getClass();
+
+        return get(key, type, defaultValue);
+    }
+
+    /**
+     * Retrieves a setting of the given type, checking session overrides before saved values.
+     *
+     * <p>Handles direct matches, enum names from strings, and basic number conversions.
+     *
+     * @param key          the case-insensitive key
+     * @param type         the desired type
+     * @param defaultValue value to return if missing or conversion fails (must not be {@code null})
+     * @param <T>          generic type
+     * @return             the value cast to {@code T}, or {@code defaultValue}
+     *
+     * @throws IllegalArgumentException if {@code defaultValue} is {@code null}
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static <T> T get(String key, Class<T> type, T defaultValue) {
         ensureLoaded();
 
-        String normalized = key.toLowerCase();
+        if (defaultValue == null) {
+            throw new IllegalArgumentException("[Marrow]: Default value of `get` cannot be null");
+        }
 
-        Object raw = SESSION_DATA.containsKey(normalized) ? SESSION_DATA.get(normalized) : DATA.get(normalized);
+        key = key.toLowerCase();
+        Object raw = sessionData.containsKey(key) ? sessionData.get(key) : savedData.get(key);
+        if (raw == null) {
+            return defaultValue;
+        }
+
+        if (type.isInstance(raw)) {
+            return type.cast(raw);
+        }
+
+        if (type.isEnum() && raw instanceof String) {
+            Class<? extends Enum> enumClass = type.asSubclass(Enum.class);
+            try {
+                return (T) Enum.valueOf(enumClass, (String) raw);
+            } catch (IllegalArgumentException e) {
+                return defaultValue;
+            }
+        }
+
+        if (raw instanceof Number && Number.class.isAssignableFrom(type)) {
+            Number number = (Number) raw;
+            return castToExactNumber(number, type, defaultValue);
+        }
+
+        return defaultValue;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static <T> T getRaw(String key, T defaultValue) {
+        ensureLoaded();
+
+        key = key.toLowerCase();
+
+        Object raw = sessionData.containsKey(key) ? sessionData.get(key) : savedData.get(key);
         if (raw == null) return defaultValue;
 
         try {
@@ -93,9 +157,48 @@ public final class Settings {
         }
     }
 
+    /**
+     * Converts a {@link Number} to the target wrapper type if it fits without losing decimals.
+     *
+     * @param number       the source number
+     * @param type         the target number type
+     * @param defaultValue value to return if unsupported or out of range
+     * @param <T>          target number type
+     * @return the converted number, or {@code defaultValue}
+     */
+    private static <T> T castToExactNumber(Number number, Class<T> type, T defaultValue) {
+
+        if (type == Integer.class) {
+            long value = number.longValue();
+            if (value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE && value == number.doubleValue()) {
+                return type.cast((int) value);
+            }
+
+            return defaultValue;
+        }
+
+        if (type == Long.class) {
+            if (number.longValue() == number.doubleValue()) {
+                return type.cast(number.longValue());
+            }
+
+            return defaultValue;
+        }
+
+        if (type == Double.class) {
+            return type.cast(number.doubleValue());
+        }
+
+        if (type == Float.class) {
+            return type.cast(number.floatValue());
+        }
+
+        return defaultValue;
+    }
+
     private static void ensureLoaded() {
         if (!loaded) {
-            JsonHandler.loadFromFile(DATA, FILE_PATH);
+            savedData.putAll(jsonUtils.load());
             loaded = true;
         }
     }
