@@ -1,5 +1,6 @@
 package com.skeletonarmy.marrow.internal;
 
+import android.os.Environment;
 import androidx.annotation.NonNull;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -16,7 +17,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import org.apache.commons.io.FileUtils;
-import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 
 /**
  * Handles JSON files I/O.
@@ -28,7 +28,7 @@ import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
  * <p><b>Warning:</b> Subject to change without notice.
  */
 public class JsonHandler {
-    public static final File MARROW_FOLDER = new File(AppUtil.FIRST_FOLDER + "/marrow");
+    public static final File MARROW_FOLDER = new File(Environment.getExternalStorageDirectory(), "FIRST/marrow");
     private final ObjectMapper mapper;
     private final File file;
     private boolean fileError = false;
