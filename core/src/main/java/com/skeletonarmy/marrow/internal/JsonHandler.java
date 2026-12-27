@@ -30,22 +30,11 @@ import org.apache.commons.io.FileUtils;
 public class JsonHandler {
     public static final File MARROW_FOLDER = new File(Environment.getExternalStorageDirectory(), "FIRST/marrow");
     private final ObjectMapper mapper;
-    private final File file;
-    private boolean fileError = false;
+    private final String fileName;
 
     public JsonHandler(String fileName) {
         this.mapper = new ObjectMapper();
-        file = new File(MARROW_FOLDER, fileName);
-
-        if (!Objects.requireNonNull(file.getParentFile()).exists()
-                && !file.getParentFile().mkdirs()) {
-            RobotLog.addGlobalWarningMessage(
-                    "[Marrow] Error: Unable to create directory %s\n"
-                            + "[Marrow] Error: please try to create the directory manually",
-                    file.getParent());
-
-            fileError = true;
-        }
+        this.fileName = fileName;
 
         // Pretty print for human-readable JSON
         mapper.enable(SerializationFeature.INDENT_OUTPUT);
@@ -61,6 +50,10 @@ public class JsonHandler {
         mapper.activateDefaultTyping(ptv, ObjectMapper.DefaultTyping.NON_FINAL);
     }
 
+    private File getFile() {
+        return new File(new File(Environment.getExternalStorageDirectory(), "FIRST/marrow"), fileName);
+    }
+
     /**
      * Save data to the Json file
      *
@@ -68,7 +61,13 @@ public class JsonHandler {
      * @return if save was successful
      */
     public boolean save(Map<String, Object> data) {
-        if (fileError) {
+        File file = getFile();
+        File parent = Objects.requireNonNull(file.getParentFile());
+        if (!parent.exists() && !parent.mkdirs()) {
+            RobotLog.addGlobalWarningMessage(
+                    "[Marrow] Error: Unable to create directory %s\n"
+                            + "[Marrow] Error: please try to create the directory manually",
+                    file.getParent());
             return false;
         }
 
@@ -85,7 +84,8 @@ public class JsonHandler {
 
     @NonNull
     public Map<String, Object> load() {
-        if (fileError) {
+        File file = getFile();
+        if (!file.exists()) {
             return new HashMap<>();
         }
 
@@ -105,11 +105,12 @@ public class JsonHandler {
     }
 
     public boolean deleteFile() {
-        return FileUtils.deleteQuietly(file);
+        return FileUtils.deleteQuietly(getFile());
     }
 
     public JsonNodeType getNodeType(String key) {
-        if (fileError) {
+        File file = getFile();
+        if (!file.exists()) {
             return JsonNodeType.MISSING;
         }
 
