@@ -58,11 +58,11 @@ public abstract class SettingsOpMode extends OpMode {
     }
 
     private void drawMenu() {
-        int totalItems = options.size() + 1;
+        int totalItems = options.size() + 1; // Options + Factory Reset
 
         for (int i = 0; i < options.size(); i++) {
             Setting<?> s = options.get(i);
-            Object value = Settings.get(s.getKey(), null);
+            Object value = Settings.getRaw(s.getKey(), null);
             telemetry.addLine(s.getName() + ": " + formatValue(value) + (i == cursor ? " <" : ""));
         }
 

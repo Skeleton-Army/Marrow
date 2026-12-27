@@ -31,6 +31,9 @@ configurations.all {
 dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter:5.8.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("org.mockito:mockito-core:5.14.2")
+    testImplementation("org.firstinspires.ftc:RobotCore:12.0.0")
 
     compileOnly("org.firstinspires.ftc:Inspection:12.0.0")
     compileOnly("org.firstinspires.ftc:Blocks:12.0.0")
@@ -54,4 +57,6 @@ dependencies {
     implementation("com.fasterxml.jackson.core:jackson-core:2.10.0")
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.10.0")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.10.0")
+
+    implementation("commons-io:commons-io:2.22.0")
 }
