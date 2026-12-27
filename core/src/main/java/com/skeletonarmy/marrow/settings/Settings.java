@@ -64,8 +64,6 @@ public final class Settings {
     /**
      * Retrieves a typed setting, inferring the type from {@code defaultValue}.
      *
-     * <p>Returns {@code null} if {@code defaultValue} is {@code null}.
-     *
      * @param key          the case-insensitive key
      * @param defaultValue value to return if missing, incompatible, or {@code null}
      * @param <T>          generic type
@@ -77,7 +75,7 @@ public final class Settings {
     @SuppressWarnings({"unchecked"})
     public static <T> T get(String key, T defaultValue) {
         if (defaultValue == null) {
-            return null;
+            return getRaw(key, null); // Fallback for null default
         }
 
         Class<T> type = (defaultValue instanceof Enum<?>)
